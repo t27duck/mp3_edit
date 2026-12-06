@@ -1,0 +1,4 @@
+/build*/
+/AppDir/
+/dist/
+*.AppImage

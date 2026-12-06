@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MP3 Edit
+Comment=Edit ID3 tags and album art of MP3 files
+Exec=mp3edit
+Icon=mp3edit
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=audio/mpeg;
