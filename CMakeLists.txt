@@ -4,6 +4,7 @@ project(mp3edit VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -25,6 +26,7 @@ add_executable(mp3edit
   src/framestable.h
   src/tagutil.cpp
   src/tagutil.h
+  resources/resources.qrc
 )
 
 target_compile_definitions(mp3edit PRIVATE

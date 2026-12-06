@@ -1,0 +1,12 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/icons">
+  <file alias="mp3edit-16.png">icons/mp3edit-16.png</file>
+  <file alias="mp3edit-22.png">icons/mp3edit-22.png</file>
+  <file alias="mp3edit-24.png">icons/mp3edit-24.png</file>
+  <file alias="mp3edit-32.png">icons/mp3edit-32.png</file>
+  <file alias="mp3edit-48.png">icons/mp3edit-48.png</file>
+  <file alias="mp3edit-64.png">icons/mp3edit-64.png</file>
+  <file alias="mp3edit-128.png">icons/mp3edit-128.png</file>
+  <file alias="mp3edit-256.png">icons/mp3edit-256.png</file>
+</qresource>
+</RCC>

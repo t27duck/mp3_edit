@@ -14,7 +14,8 @@ runs on Ubuntu 26.04+ and rolling distros like Arch (anything with glibc ≥ 2.4
 ```
 
 The AppImage bundles Qt 6.10 and TagLib 2.2 from Ubuntu's packages. It relies on the
-host for OpenGL/EGL libraries (`libOpenGL.so.0`, `libEGL.so.1`), which every
+host for OpenGL/EGL (`libOpenGL.so.0`, `libEGL.so.1`) and HarfBuzz
+(`libharfbuzz.so.0`), which every
 desktop install provides.
 
 ## Native development build (Arch)
