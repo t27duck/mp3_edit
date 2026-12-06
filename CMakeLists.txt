@@ -9,9 +9,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-option(MP3EDIT_STATIC_TAGLIB "Link against a static TagLib (used for AppImage builds)" OFF)
-
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Widgets)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET taglib>=2.0)
 
@@ -36,11 +34,6 @@ target_compile_definitions(mp3edit PRIVATE
 target_compile_options(mp3edit PRIVATE -Wall -Wextra)
 target_link_libraries(mp3edit PRIVATE Qt6::Widgets PkgConfig::TAGLIB)
 
-if(MP3EDIT_STATIC_TAGLIB)
-  find_package(ZLIB REQUIRED)
-  target_link_libraries(mp3edit PRIVATE ZLIB::ZLIB)
-endif()
-
 include(GNUInstallDirs)
 install(TARGETS mp3edit RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/mp3edit.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
@@ -56,7 +49,4 @@ if(MP3EDIT_BUILD_TESTS)
   )
   target_compile_definitions(tagdocument_test PRIVATE QT_NO_KEYWORDS)
   target_link_libraries(tagdocument_test PRIVATE Qt6::Gui PkgConfig::TAGLIB)
-  if(MP3EDIT_STATIC_TAGLIB)
-    target_link_libraries(tagdocument_test PRIVATE ZLIB::ZLIB)
-  endif()
 endif()

@@ -10,8 +10,7 @@ APPDIR="$BUILD/AppDir"
 rm -rf "$BUILD"
 cmake -S . -B "$BUILD" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr \
-    -DMP3EDIT_STATIC_TAGLIB=ON
+    -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$BUILD"
 DESTDIR="$PWD/$APPDIR" cmake --install "$BUILD"
 
@@ -21,7 +20,7 @@ export OUTPUT="dist/mp3edit-${VERSION}-x86_64.AppImage"
 mkdir -p dist
 
 # Wayland + portal file dialogs + GTK theme integration on GNOME.
-export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so;libqwayland-egl.so"
+export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
 export EXTRA_QT_MODULES="waylandcompositor"
 export EXTRA_QT_PLUGINS="platformthemes;wayland-shell-integration;wayland-decoration-client;wayland-graphics-integration-client"
 

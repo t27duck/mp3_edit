@@ -8,12 +8,11 @@ album art of a single MP3 file.
 
 ## Platform & build
 
-- C++17, Qt6 Widgets, TagLib 2.x, CMake.
+- C++17, Qt 6.10+ Widgets, TagLib 2.x, CMake.
 - Distributed as an **x86_64 AppImage** built with linuxdeploy + its Qt plugin.
-- AppImage builds run inside an **Ubuntu 24.04 container** (Podman or Docker)
-  so the result runs on Ubuntu 24.04+, Ubuntu 26.04, and Arch.
-  - Ubuntu 24.04 ships TagLib 1.13, so the container builds TagLib 2.x from
-    source and links it statically. Qt 6.4 from the distro is sufficient.
+- AppImage builds run inside an **Ubuntu 26.04 container** (Podman or Docker)
+  so the result runs on Ubuntu 26.04+ and Arch (requires glibc ≥ 2.43).
+  - Qt 6.10 and TagLib 2.2 come from the Ubuntu packages and are bundled by linuxdeploy.
 - Native development builds on Arch are supported (`cmake` against system Qt6 + TagLib 2).
 - Target desktops: KDE Plasma and GNOME.
 

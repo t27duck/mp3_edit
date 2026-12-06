@@ -5,15 +5,15 @@ art of a single MP3 file. See [SPEC.md](SPEC.md) for the full feature list.
 
 ## Building the AppImage
 
-Requires Podman or Docker. Builds inside an Ubuntu 24.04 container so the result
-runs on Ubuntu 24.04+, 26.04, and rolling distros like Arch.
+Requires Podman or Docker. Builds inside an Ubuntu 26.04 container so the result
+runs on Ubuntu 26.04+ and rolling distros like Arch (anything with glibc ≥ 2.43).
 
 ```sh
 ./scripts/build-appimage.sh
 ./dist/mp3edit-0.1.0-x86_64.AppImage
 ```
 
-The AppImage bundles Qt 6.4 and a statically-linked TagLib 2. It relies on the
+The AppImage bundles Qt 6.10 and TagLib 2.2 from Ubuntu's packages. It relies on the
 host for OpenGL/EGL libraries (`libOpenGL.so.0`, `libEGL.so.1`), which every
 desktop install provides.
 

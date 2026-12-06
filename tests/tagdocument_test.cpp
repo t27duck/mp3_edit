@@ -39,7 +39,7 @@ int main(int argc, char **argv)
     }
     QTemporaryDir tmp;
     QFile img(QString::fromLocal8Bit(argv[3]));
-    img.open(QIODevice::ReadOnly);
+    CHECK(img.open(QIODevice::ReadOnly));
     const QByteArray png = img.readAll();
 
     // --- Tagged v2.3 file with a cover and an ID3v1 tag ---
@@ -47,7 +47,7 @@ int main(int argc, char **argv)
         const QString path = copyTo(tmp, QString::fromLocal8Bit(argv[1]), QStringLiteral("a.mp3"));
         QByteArray v1Before;
         {
-            QFile f(path); f.open(QIODevice::ReadOnly); f.seek(f.size() - 128); v1Before = f.read(128);
+            QFile f(path); CHECK(f.open(QIODevice::ReadOnly)); f.seek(f.size() - 128); v1Before = f.read(128);
             CHECK(v1Before.startsWith("TAG"));
         }
 
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         CHECK(!again.text("TSSE").isEmpty());
 
         // ID3v1 must be byte-identical.
-        QFile f(path); f.open(QIODevice::ReadOnly); f.seek(f.size() - 128);
+        QFile f(path); CHECK(f.open(QIODevice::ReadOnly)); f.seek(f.size() - 128);
         CHECK(f.read(128) == v1Before);
 
         // Clearing fields removes frames; removing cover works.
