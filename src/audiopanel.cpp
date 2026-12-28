@@ -50,8 +50,8 @@ AudioPanel::AudioPanel(QWidget *parent)
     const auto first = [](QKeySequence::StandardKey key) { return QKeySequence::keyBindings(key).value(0); };
     m_remove = addAction(tr("Remove Selection"), QKeySequence(Qt::Key_Delete), &AudioPanel::removeSelection);
     m_keep = addAction(tr("Keep Only Selection"), {}, &AudioPanel::keepSelection);
-    m_undo = addAction(tr("Undo"), first(QKeySequence::Undo), [this] { m_cuts.undo(); cutsChanged(); });
-    m_redo = addAction(tr("Redo"), first(QKeySequence::Redo), [this] { m_cuts.redo(); cutsChanged(); });
+    m_undo = addAction(tr("Undo"), first(QKeySequence::Undo), [this] { m_cuts.undo(); onCutsEdited(); });
+    m_redo = addAction(tr("Redo"), first(QKeySequence::Redo), [this] { m_cuts.redo(); onCutsEdited(); });
     auto *zoomOut = addAction(tr("Zoom Out"), first(QKeySequence::ZoomOut), [this] { m_wave->zoomOut(); });
     auto *zoomIn = addAction(tr("Zoom In"), first(QKeySequence::ZoomIn), [this] { m_wave->zoomIn(); });
     auto *zoomFit = addAction(tr("Show All"), {}, [this] { m_wave->zoomToFit(); });
@@ -91,15 +91,11 @@ AudioPanel::AudioPanel(QWidget *parent)
     timeRow->addStretch(1);
     timeRow->addWidget(m_durations);
 
-    auto *notice = new QLabel(tr("Preview: cuts can’t be saved yet. Saving writes tag changes only."));
-    notice->setWordWrap(true);
-
     m_editor = new QWidget;
     auto *editorLayout = new QVBoxLayout(m_editor);
     editorLayout->addLayout(editRow);
     editorLayout->addWidget(m_wave, 1);
     editorLayout->addLayout(timeRow);
-    editorLayout->addWidget(notice);
 
     m_stack = new QStackedWidget;
     m_stack->addWidget(messagePage);
@@ -201,20 +197,21 @@ void AudioPanel::showMessage(const QString &text, bool busy)
 void AudioPanel::removeSelection()
 {
     if (m_cuts.remove(m_wave->selection()))
-        cutsChanged();
+        onCutsEdited();
 }
 
 void AudioPanel::keepSelection()
 {
     if (m_cuts.keepOnly(m_wave->selection()))
-        cutsChanged();
+        onCutsEdited();
 }
 
-void AudioPanel::cutsChanged()
+void AudioPanel::onCutsEdited()
 {
     m_wave->setRemoved(m_cuts.removed());
     m_wave->setSelection({});
     updateControls();
+    Q_EMIT cutsChanged();
 }
 
 qint64 AudioPanel::timeOf(int frame) const

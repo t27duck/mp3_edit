@@ -2,7 +2,7 @@
 
 A self-contained desktop app for viewing and editing the ID3 tags and embedded
 album art of a single MP3 file, and for losslessly cutting parts out of its audio
-(the Audio tab, *planned*).
+(the Audio tab).
 
 - **Display name:** MP3 Edit
 - **Binary / AppImage name:** `mp3edit`
@@ -47,12 +47,12 @@ album art of a single MP3 file, and for losslessly cutting parts out of its audi
 - Raw table of every ID3v2 frame (ID + value) — view, edit, delete.
 - Picture frames are shown but managed via the art panel.
 
-### Audio tab (planned)
+### Audio tab
 - **Waveform** of the whole file with a time ruler, zoom, and horizontal scroll.
-  Decoding runs in the background with a progress indicator; the tag form stays usable.
+  Decoding starts when the tab is first opened and runs in the background with a progress indicator; the tag form stays usable.
 - **Selection** by dragging on the waveform, adjustable by its edges or by typing
   start/end times. Edges snap to MP3 frame boundaries (about 26 ms at 44.1 kHz).
-- **Playback:** play/pause, stop, click to move the playhead, and play selection.
+- **Playback (planned):** play/pause, stop, click to move the playhead, and play selection.
   Playback skips removed parts, so it previews the result.
 - **Editing:** **Remove selection**, **Keep only selection**, **Undo**, **Redo**.
   Removed parts stay visible but dimmed; the original and resulting durations are shown.
@@ -66,12 +66,12 @@ album art of a single MP3 file, and for losslessly cutting parts out of its audi
 ## Behavior
 
 - Open via **File → Open** only; one file at a time.
-- **Ctrl+S** saves in place as **ID3v2.4**. Unknown frames are preserved.
+- **Ctrl+S** saves in place as **ID3v2.4** (with cuts pending, see below). Unknown frames are preserved.
 - Dirty tracking: window title shows `*` when modified; closing the window or
   opening another file with unsaved changes prompts Save / Discard / Cancel.
 - ID3v1 tags are left untouched (shown read-only).
 
-## Audio cutting (planned)
+## Audio cutting
 
 - **Lossless, cut-only:** whole MP3 frames are dropped; audio is never re-encoded.
 - **Edit model:** cuts are a list of removed frame ranges held in memory. The file
@@ -93,10 +93,10 @@ album art of a single MP3 file, and for losslessly cutting parts out of its audi
 - **Saving:**
   - Tag-only edits save in place with Ctrl+S, as today.
   - With cuts pending, Ctrl+S opens **Save As**, suggesting `<name> (edited).mp3`.
-    Choosing the original file is allowed after an overwrite confirmation.
-  - Output goes to a temporary file in the destination folder, is checked by
-    reopening it, then replaces the destination atomically. A failure leaves
-    the original intact.
+    Choosing the original file is allowed after an extra confirmation.
+  - The complete output is read back and checked in memory, written to a temporary
+    file in the destination folder, then replaces the destination atomically.
+    A failure leaves the original intact.
   - After saving, the new file becomes the open document and undo history is cleared.
 - **Dirty tracking** includes cuts, with the same Save / Discard / Cancel prompt.
 - **Unsupported input:** if the audio can't be parsed reliably (free-format or

@@ -30,6 +30,8 @@ add_executable(mp3edit
   src/mp3audio.h
   src/cutlist.cpp
   src/cutlist.h
+  src/cutsaver.cpp
+  src/cutsaver.h
   src/audioloader.cpp
   src/audioloader.h
   src/waveformview.cpp
@@ -84,4 +86,15 @@ if(MP3EDIT_BUILD_TESTS)
   target_compile_definitions(audiopanel_test PRIVATE QT_NO_KEYWORDS)
   target_compile_options(audiopanel_test PRIVATE -Wall -Wextra)
   target_link_libraries(audiopanel_test PRIVATE Qt6::Widgets Qt6::Test PkgConfig::TAGLIB)
+
+  add_executable(cutsaver_test
+    tests/cutsaver_test.cpp
+    src/cutsaver.cpp
+    src/mp3audio.cpp
+    src/tagdocument.cpp
+    src/tagutil.cpp
+  )
+  target_compile_definitions(cutsaver_test PRIVATE QT_NO_KEYWORDS)
+  target_compile_options(cutsaver_test PRIVATE -Wall -Wextra)
+  target_link_libraries(cutsaver_test PRIVATE Qt6::Gui PkgConfig::TAGLIB)
 endif()

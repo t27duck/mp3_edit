@@ -237,6 +237,7 @@ bool Mp3Audio::load(const QByteArray &file, QString *error)
     Header format;
     Header::parse(d + pos, &format);
     m_file = file;
+    m_id3v2Size = searchStart;
     m_audioStart = pos;
     m_tailStart = end;
     m_samplesPerFrame = format.mpeg1 ? 1152 : 576;
@@ -438,6 +439,7 @@ bool Mp3Audio::cut(const QList<FrameRange> &removed, CutResult *result, QString 
         constantBitrate = constantBitrate && h.bitrateIndex == out.first().header.bitrateIndex;
     }
 
+    result->id3v2Size = m_id3v2Size;
     result->file = m_file.left(m_audioStart)
         + buildInfoFrame(sizes, audio, constantBitrate, !drop.first(), !drop.last())
         + audio + m_file.mid(m_tailStart);

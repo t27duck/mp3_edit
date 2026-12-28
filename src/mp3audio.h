@@ -28,6 +28,7 @@ public:
         // For each audio frame written, the original frame index, or -1 for a
         // silent frame inserted because the data after a join did not fit.
         QList<int> sourceFrames;
+        qsizetype id3v2Size = 0; // size of the ID3v2 tag at the start of `file`
         int enlargedFrames = 0; // frames moved to a higher bitrate slot to fit
     };
 
@@ -54,6 +55,7 @@ private:
     QByteArray m_file;
     QByteArray m_mainData; // main data areas of all frames, joined
     QList<Frame> m_frames;
+    qsizetype m_id3v2Size = 0;
     qsizetype m_audioStart = 0; // everything before is copied verbatim (ID3v2)
     qsizetype m_tailStart = 0;  // everything after is copied verbatim (APE, ID3v1)
     int m_samplesPerFrame = 0;

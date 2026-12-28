@@ -263,6 +263,36 @@ void TagDocument::setPictureType(AttachedPictureFrame *frame, int type)
     setModified(true);
 }
 
+QByteArray TagDocument::renderTag(qint64 lengthMs)
+{
+    if (!m_tag || m_tag->isEmpty())
+        return {};
+    TextIdentificationFrame *length = nullptr;
+    if (const auto &frames = m_tag->frameListMap()["TLEN"]; !frames.isEmpty())
+        length = dynamic_cast<TextIdentificationFrame *>(frames.front());
+    TagLib::StringList original;
+    if (length) {
+        original = length->fieldList();
+        length->setText(toT(QString::number(lengthMs)));
+    }
+    const QByteArray data = toQBytes(m_tag->render(TagLib::ID3v2::v4));
+    if (length)
+        length->setText(original);
+    return data;
+}
+
+QStringList TagDocument::timedFrames() const
+{
+    QStringList found;
+    if (!m_tag)
+        return found;
+    for (const char *id : {"CHAP", "CTOC", "SYLT", "ETCO", "SYTC", "MLLT", "ASPI", "POSS"}) {
+        if (!m_tag->frameListMap()[id].isEmpty())
+            found << QString::fromLatin1(id);
+    }
+    return found;
+}
+
 void TagDocument::removeFrame(TagLib::ID3v2::Frame *frame)
 {
     if (!m_tag || !frame)

@@ -28,6 +28,8 @@ protected:
 private:
     void openFile();
     bool save();
+    bool saveWithCuts();
+    bool hasUnsavedChanges() const;
     void about();
 
     // Returns true if it's OK to discard the current document.

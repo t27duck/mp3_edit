@@ -34,6 +34,7 @@ public:
     const CutList &cuts() const { return m_cuts; }
 
 Q_SIGNALS:
+    void cutsChanged();
     void loadingFinished();
 
 protected:
@@ -46,7 +47,7 @@ private:
 
     void removeSelection();
     void keepSelection();
-    void cutsChanged();
+    void onCutsEdited();
     void updateControls();
     void commitTimes(bool startEdited);
 

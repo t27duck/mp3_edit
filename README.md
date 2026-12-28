@@ -1,7 +1,7 @@
 # MP3 Edit
 
 A small Qt6 desktop app for viewing and editing the ID3 tags and embedded album
-art of a single MP3 file. See [SPEC.md](SPEC.md) for the full feature list.
+art of a single MP3 file, and for cutting parts out of its audio without quality loss. See [SPEC.md](SPEC.md) for the full feature list.
 
 ## Building the AppImage
 
@@ -62,4 +62,11 @@ fixtures need `ffmpeg` and `lame`:
 
 ```sh
 QT_QPA_PLATFORM=offscreen ./build/audiopanel_test build/fixtures/vbr.mp3 README.md
+```
+
+`tests/cutsaver_test.cpp` checks saving cuts together with tag edits, using the same
+files as the tag tests:
+
+```sh
+./build/cutsaver_test tagged.mp3 untagged.mp3
 ```
