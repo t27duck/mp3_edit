@@ -1,7 +1,8 @@
 # MP3 Edit — Specification
 
 A self-contained desktop app for viewing and editing the ID3 tags and embedded
-album art of a single MP3 file.
+album art of a single MP3 file, and for losslessly cutting parts out of its audio
+(the Audio tab, *planned*).
 
 - **Display name:** MP3 Edit
 - **Binary / AppImage name:** `mp3edit`
@@ -46,6 +47,17 @@ album art of a single MP3 file.
 - Raw table of every ID3v2 frame (ID + value) — view, edit, delete.
 - Picture frames are shown but managed via the art panel.
 
+### Audio tab (planned)
+- **Waveform** of the whole file with a time ruler, zoom, and horizontal scroll.
+  Decoding runs in the background with a progress indicator; the tag form stays usable.
+- **Selection** by dragging on the waveform, adjustable by its edges or by typing
+  start/end times. Edges snap to MP3 frame boundaries (about 26 ms at 44.1 kHz).
+- **Playback:** play/pause, stop, click to move the playhead, and play selection.
+  Playback skips removed parts, so it previews the result.
+- **Editing:** **Remove selection**, **Keep only selection**, **Undo**, **Redo**.
+  Removed parts stay visible but dimmed; the original and resulting durations are shown.
+- At least one audio frame must remain.
+
 ### Info strip (read-only)
 - Duration, bitrate, sample rate, channels, CBR/VBR.
 - Original ID3v2 version of the file.
@@ -59,8 +71,48 @@ album art of a single MP3 file.
   opening another file with unsaved changes prompts Save / Discard / Cancel.
 - ID3v1 tags are left untouched (shown read-only).
 
+## Audio cutting (planned)
+
+- **Lossless, cut-only:** whole MP3 frames are dropped; audio is never re-encoded.
+- **Edit model:** cuts are a list of removed frame ranges held in memory. The file
+  is untouched until save. Undo/redo covers cuts only, not tag edits.
+- **Joins:** a frame may depend on data in earlier frames (the bit reservoir). The
+  writer must keep that data available to the first frame after a cut, so that joins
+  decode without errors or audible glitches caused by missing data. An abrupt change
+  in the audio itself may still be audible, as there are no crossfades.
+  Where the data doesn't fit, a frame next to the join is moved to a higher bitrate
+  (same audio, slightly larger file). If that isn't possible either, which is rare,
+  one silent frame (about 26 ms at 44.1 kHz) is inserted at the join.
+- **Xing/Info/VBRI header:** replaced with a Xing/Info header matching the new
+  frame count, size, and seek table. LAME encoder delay/padding is kept only where
+  the original start/end remain. ReplayGain values in tags are left alone.
+- **Tags:** pending tag and art edits are saved along with the cuts. ID3v1 and APE
+  tags are carried over unchanged. `TLEN` is updated if present. If the file has
+  time-based frames (`CHAP`, `CTOC`, `SYLT`, `ETCO`, and similar), warn before saving
+  that they will no longer line up; they are not adjusted.
+- **Saving:**
+  - Tag-only edits save in place with Ctrl+S, as today.
+  - With cuts pending, Ctrl+S opens **Save As**, suggesting `<name> (edited).mp3`.
+    Choosing the original file is allowed after an overwrite confirmation.
+  - Output goes to a temporary file in the destination folder, is checked by
+    reopening it, then replaces the destination atomically. A failure leaves
+    the original intact.
+  - After saving, the new file becomes the open document and undo history is cleared.
+- **Dirty tracking** includes cuts, with the same Save / Discard / Cancel prompt.
+- **Unsupported input:** if the audio can't be parsed reliably (free-format or
+  damaged streams), the Audio tab is disabled with a reason; tag editing still works.
+- **Dependencies:** minimp3 (vendored, decode only) and Qt Multimedia's `QAudioSink`
+  for output. `QMediaPlayer` and its FFmpeg backend are not used. The AppImage build
+  must be checked for working PipeWire/PulseAudio output and for size.
+- **Tests:** CBR, VBR, mono, and MPEG-2 fixtures, with cuts at the start, middle,
+  and end, plus multiple cuts. Check frame count, duration, clean decoding across joins,
+  decoded audio matching the source away from joins, and preserved tags.
+
 ## Out of scope for v1
 
 Batch editing, drag-and-drop, command-line file argument, desktop "Open With"
 integration, recent files, revert, online art fetching, image resizing,
 preserving file mtime, ARM builds.
+
+For the Audio tab: re-encoding, fades/crossfades, volume changes, effects,
+sample-accurate cuts, inserting or rearranging audio, multiple tracks, recording.

@@ -41,7 +41,7 @@ install(TARGETS mp3edit RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/mp3edit.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/mp3edit.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
-option(MP3EDIT_BUILD_TESTS "Build the TagDocument test program" OFF)
+option(MP3EDIT_BUILD_TESTS "Build the test programs" OFF)
 if(MP3EDIT_BUILD_TESTS)
   find_package(Qt6 REQUIRED COMPONENTS Gui)
   add_executable(tagdocument_test
@@ -51,4 +51,12 @@ if(MP3EDIT_BUILD_TESTS)
   )
   target_compile_definitions(tagdocument_test PRIVATE QT_NO_KEYWORDS)
   target_link_libraries(tagdocument_test PRIVATE Qt6::Gui PkgConfig::TAGLIB)
+
+  add_executable(mp3audio_test
+    tests/mp3audio_test.cpp
+    src/mp3audio.cpp
+  )
+  target_compile_definitions(mp3audio_test PRIVATE QT_NO_KEYWORDS)
+  target_compile_options(mp3audio_test PRIVATE -Wall -Wextra)
+  target_link_libraries(mp3audio_test PRIVATE Qt6::Core)
 endif()

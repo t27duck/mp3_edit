@@ -49,3 +49,11 @@ ffmpeg -f lavfi -i "sine=duration=5" -i cover.jpg -map 0:a -map 1:v -c:a libmp3l
     -metadata artist="Ärtist" -metadata track="3/12" -metadata album="Album" \
     -metadata:s:v comment="Cover (front)" tagged.mp3
 ```
+
+`tests/mp3audio_test.cpp` checks lossless cutting (joins, tags, damaged input). Its
+fixtures need `ffmpeg` and `lame`:
+
+```sh
+./tests/make-audio-fixtures.sh build/fixtures
+./build/mp3audio_test build/fixtures/*.mp3
+```
