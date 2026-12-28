@@ -7,11 +7,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config ca-certificates wget file patchelf \
         libgl-dev libtag-dev \
-        qt6-base-dev qt6-base-dev-tools qmake6 \
+        qt6-base-dev qt6-base-dev-tools qmake6 qt6-multimedia-dev \
         qt6-qpa-plugins qt6-wayland qt6-xdgdesktopportal-platformtheme \
         qt6-image-formats-plugins \
         libxkbcommon-x11-0 libxcb-cursor0 \
     && rm -rf /var/lib/apt/lists/*
+
+# Playback only uses QAudioSink. Without this, linuxdeploy bundles Qt's FFmpeg plugin
+# and all its codecs, which triples the size of the AppImage.
+RUN rm /usr/lib/x86_64-linux-gnu/qt6/plugins/multimedia/libffmpegmediaplugin.so
 
 RUN mkdir -p /opt/linuxdeploy \
     && wget -q -O /opt/linuxdeploy/linuxdeploy \

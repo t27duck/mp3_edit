@@ -4,6 +4,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <memory>
 
@@ -54,6 +55,12 @@ public:
     void setFrontCover(const QByteArray &data, const QString &mime);
     void addPicture(const QByteArray &data, const QString &mime, int type);
     void setPictureType(TagLib::ID3v2::AttachedPictureFrame *frame, int type);
+
+    // The current tag as ID3v2.4 bytes, or nothing if it is empty. If the tag states
+    // the audio length (TLEN), the given length is written instead.
+    QByteArray renderTag(qint64 lengthMs);
+    // IDs of frames that refer to positions in the audio, such as chapters.
+    QStringList timedFrames() const;
 
     void removeFrame(TagLib::ID3v2::Frame *frame);
 

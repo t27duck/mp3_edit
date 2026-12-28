@@ -1,5 +1,7 @@
 #include "mainwindow.h"
 #include "artpanel.h"
+#include "audiopanel.h"
+#include "cutsaver.h"
 #include "framestable.h"
 #include "tagdocument.h"
 #include "tagutil.h"
@@ -20,6 +22,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -64,9 +67,13 @@ MainWindow::MainWindow(QWidget *parent)
         m_art->refresh();
     });
 
+    m_audio = new AudioPanel;
+    connect(m_audio, &AudioPanel::cutsChanged, this, &MainWindow::updateTitle);
+
     m_tabs = new QTabWidget;
     m_tabs->addTab(splitter, tr("Tags"));
     m_tabs->addTab(m_frames, tr("All Frames"));
+    m_tabs->addTab(m_audio, tr("Audio"));
     connect(m_tabs, &QTabWidget::currentChanged, this, [this](int index) {
         if (m_tabs->widget(index) == m_frames)
             m_frames->refresh();
@@ -258,9 +265,12 @@ void MainWindow::updateTitle()
         setWindowModified(false);
     } else {
         setWindowTitle(QFileInfo(m_doc->path()).fileName() + QStringLiteral("[*]"));
-        setWindowModified(m_doc->isModified());
+        setWindowModified(hasUnsavedChanges());
     }
-    m_saveAction->setEnabled(m_doc->isOpen() && !m_doc->isReadOnly());
+    // Cuts are saved to a file of the user's choosing, so a read-only source is fine.
+    const bool cuts = !m_audio->cuts().isEmpty();
+    m_saveAction->setText(cuts ? tr("&Save As…") : tr("&Save"));
+    m_saveAction->setEnabled(m_doc->isOpen() && (cuts || !m_doc->isReadOnly()));
 }
 
 void MainWindow::setEditingEnabled(bool enabled)
@@ -283,6 +293,7 @@ bool MainWindow::loadFile(const QString &path)
     m_art->refresh();
     m_frames->refresh();
     refreshInfo();
+    m_audio->setFile(path);
     setEditingEnabled(true);
     updateTitle();
     return true;
@@ -307,8 +318,16 @@ bool MainWindow::save()
 {
     if (!m_doc->isOpen())
         return false;
+    if (!m_audio->cuts().isEmpty())
+        return saveWithCuts();
     QString error;
-    if (!m_doc->save(&error)) {
+    m_audio->pauseLoading();
+    const bool saved = m_doc->save(&error);
+    if (m_doc->isOpen())
+        m_audio->resumeLoading();
+    else
+        m_audio->setFile(QString());
+    if (!saved) {
         QMessageBox::critical(this, tr("Save File"),
                               tr("Could not save %1:\n%2").arg(QFileInfo(m_doc->path()).fileName(), error));
         if (!m_doc->isOpen()) {
@@ -326,9 +345,59 @@ bool MainWindow::save()
     return true;
 }
 
+bool MainWindow::saveWithCuts()
+{
+    const QStringList timed = m_doc->timedFrames();
+    if (!timed.isEmpty()
+        && QMessageBox::warning(this, tr("Save Edited Audio"),
+                                tr("This file has tags tied to positions in the audio, such as chapters or "
+                                   "synchronized lyrics (%1). They will be kept, but will no longer line up "
+                                   "after the cuts.\n\nSave anyway?").arg(timed.join(QStringLiteral(", "))),
+                                QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Save)
+        return false;
+
+    const QString source = m_doc->path();
+    QFileDialog dialog(this, tr("Save Edited Audio As"), QFileInfo(source).absolutePath(),
+                       tr("MP3 files (*.mp3 *.MP3);;All files (*)"));
+    dialog.setAcceptMode(QFileDialog::AcceptSave); // asks before overwriting
+    dialog.setDefaultSuffix(QStringLiteral("mp3"));
+    dialog.selectFile(suggestCutPath(source));
+    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+        return false;
+    const QString path = dialog.selectedFiles().constFirst();
+
+    if (QFileInfo(path) == QFileInfo(source)) {
+        QMessageBox box(QMessageBox::Warning, tr("Replace Original"),
+                        tr("Replace the original %1? The parts you cut will be permanently lost.")
+                            .arg(QFileInfo(source).fileName()),
+                        QMessageBox::Cancel, this);
+        const auto *replace = box.addButton(tr("Replace Original"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != static_cast<const QAbstractButton *>(replace))
+            return false;
+    }
+
+    QString error;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool saved = saveCutFile(*m_doc, m_audio->audio(), m_audio->cuts().removed(), path, &error);
+    QApplication::restoreOverrideCursor();
+    if (!saved) {
+        QMessageBox::critical(this, tr("Save File"),
+                              tr("Could not save %1:\n%2").arg(QFileInfo(path).fileName(), error));
+        return false;
+    }
+    return loadFile(path); // continue with the new file; its cuts start out empty
+}
+
+bool MainWindow::hasUnsavedChanges() const
+{
+    return m_doc->isOpen() && (m_doc->isModified() || !m_audio->cuts().isEmpty());
+}
+
 bool MainWindow::maybeSave()
 {
-    if (!m_doc->isOpen() || !m_doc->isModified())
+    if (!hasUnsavedChanges())
         return true;
     const auto answer = QMessageBox::warning(
         this, tr("Unsaved Changes"),
@@ -351,7 +420,7 @@ void MainWindow::about()
 {
     QMessageBox::about(this, tr("About MP3 Edit"),
                        tr("<h3>MP3 Edit %1</h3>"
-                          "<p>View and edit ID3 tags and embedded album art of MP3 files.</p>"
+                          "<p>View and edit ID3 tags and embedded album art of MP3 files, and cut parts out of their audio.</p>"
                           "<p>Built with Qt %2 and TagLib.</p>")
                            .arg(QStringLiteral(MP3EDIT_VERSION), QString::fromLatin1(qVersion())));
 }

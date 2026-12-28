@@ -4,6 +4,7 @@
 #include <QMainWindow>
 
 class ArtPanel;
+class AudioPanel;
 class FramesTable;
 class QAction;
 class QComboBox;
@@ -27,6 +28,8 @@ protected:
 private:
     void openFile();
     bool save();
+    bool saveWithCuts();
+    bool hasUnsavedChanges() const;
     void about();
 
     // Returns true if it's OK to discard the current document.
@@ -47,6 +50,7 @@ private:
     QTabWidget *m_tabs;
     ArtPanel *m_art;
     FramesTable *m_frames;
+    AudioPanel *m_audio;
 
     struct TextField {
         const char *frameId;
