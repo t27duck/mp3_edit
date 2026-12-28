@@ -57,3 +57,9 @@ fixtures need `ffmpeg` and `lame`:
 ./tests/make-audio-fixtures.sh build/fixtures
 ./build/mp3audio_test build/fixtures/*.mp3
 ```
+
+`tests/audiopanel_test.cpp` drives the Audio tab without a display:
+
+```sh
+QT_QPA_PLATFORM=offscreen ./build/audiopanel_test build/fixtures/vbr.mp3 README.md
+```

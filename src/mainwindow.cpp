@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "artpanel.h"
+#include "audiopanel.h"
 #include "framestable.h"
 #include "tagdocument.h"
 #include "tagutil.h"
@@ -64,9 +65,12 @@ MainWindow::MainWindow(QWidget *parent)
         m_art->refresh();
     });
 
+    m_audio = new AudioPanel;
+
     m_tabs = new QTabWidget;
     m_tabs->addTab(splitter, tr("Tags"));
     m_tabs->addTab(m_frames, tr("All Frames"));
+    m_tabs->addTab(m_audio, tr("Audio"));
     connect(m_tabs, &QTabWidget::currentChanged, this, [this](int index) {
         if (m_tabs->widget(index) == m_frames)
             m_frames->refresh();
@@ -283,6 +287,7 @@ bool MainWindow::loadFile(const QString &path)
     m_art->refresh();
     m_frames->refresh();
     refreshInfo();
+    m_audio->setFile(path);
     setEditingEnabled(true);
     updateTitle();
     return true;
@@ -308,7 +313,13 @@ bool MainWindow::save()
     if (!m_doc->isOpen())
         return false;
     QString error;
-    if (!m_doc->save(&error)) {
+    m_audio->pauseLoading();
+    const bool saved = m_doc->save(&error);
+    if (m_doc->isOpen())
+        m_audio->resumeLoading();
+    else
+        m_audio->setFile(QString());
+    if (!saved) {
         QMessageBox::critical(this, tr("Save File"),
                               tr("Could not save %1:\n%2").arg(QFileInfo(m_doc->path()).fileName(), error));
         if (!m_doc->isOpen()) {

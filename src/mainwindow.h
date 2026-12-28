@@ -4,6 +4,7 @@
 #include <QMainWindow>
 
 class ArtPanel;
+class AudioPanel;
 class FramesTable;
 class QAction;
 class QComboBox;
@@ -47,6 +48,7 @@ private:
     QTabWidget *m_tabs;
     ArtPanel *m_art;
     FramesTable *m_frames;
+    AudioPanel *m_audio;
 
     struct TextField {
         const char *frameId;

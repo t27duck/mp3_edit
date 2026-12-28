@@ -156,6 +156,32 @@ QString formatDuration(int ms)
     return QStringLiteral("%1:%2").arg(m).arg(s, 2, 10, QLatin1Char('0'));
 }
 
+QString formatTimestamp(qint64 ms)
+{
+    const QChar zero = QLatin1Char('0');
+    const qint64 h = ms / 3600000;
+    const qint64 m = (ms / 60000) % 60;
+    const QString rest = QStringLiteral(":%1.%2").arg((ms / 1000) % 60, 2, 10, zero).arg(ms % 1000, 3, 10, zero);
+    if (h > 0)
+        return QStringLiteral("%1:%2").arg(h).arg(m, 2, 10, zero) + rest;
+    return QString::number(m) + rest;
+}
+
+qint64 parseTimestamp(const QString &text)
+{
+    static const QRegularExpression re(QStringLiteral(R"(^(?:(?:(\d{1,4}):)?(\d{1,4}):)?(\d{1,6}(?:\.\d*)?)$)"));
+    const auto match = re.match(text.trimmed());
+    if (!match.hasMatch())
+        return -1;
+    const bool hasHours = match.hasCaptured(1);
+    const bool hasMinutes = match.hasCaptured(2);
+    const int minutes = match.captured(2).toInt();
+    const double seconds = match.captured(3).toDouble();
+    if ((hasMinutes && seconds >= 60) || (hasHours && minutes >= 60))
+        return -1;
+    return match.captured(1).toLongLong() * 3600000 + minutes * qint64(60000) + qRound64(seconds * 1000);
+}
+
 QString describeImage(const QByteArray &data, const QString &mime)
 {
     QByteArray copy = data;

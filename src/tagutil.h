@@ -30,6 +30,11 @@ QString mimeExtension(const QString &mime);
 QString formatBytes(qint64 bytes);
 QString formatDuration(int ms);
 
+// Precise times for audio editing: "1:23.045" or "1:02:03.045".
+QString formatTimestamp(qint64 ms);
+// Accepts seconds, m:s or h:m:s, with optional decimals. Returns -1 if invalid.
+qint64 parseTimestamp(const QString &text);
+
 // e.g. "600×600 · JPEG · 45.2 KB"
 QString describeImage(const QByteArray &data, const QString &mime);
 

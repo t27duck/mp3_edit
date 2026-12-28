@@ -26,6 +26,17 @@ add_executable(mp3edit
   src/framestable.h
   src/tagutil.cpp
   src/tagutil.h
+  src/mp3audio.cpp
+  src/mp3audio.h
+  src/cutlist.cpp
+  src/cutlist.h
+  src/audioloader.cpp
+  src/audioloader.h
+  src/waveformview.cpp
+  src/waveformview.h
+  src/audiopanel.cpp
+  src/audiopanel.h
+  src/minimp3.cpp
   resources/resources.qrc
 )
 
@@ -43,7 +54,7 @@ install(FILES packaging/mp3edit.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/h
 
 option(MP3EDIT_BUILD_TESTS "Build the test programs" OFF)
 if(MP3EDIT_BUILD_TESTS)
-  find_package(Qt6 REQUIRED COMPONENTS Gui)
+  find_package(Qt6 REQUIRED COMPONENTS Gui Test)
   add_executable(tagdocument_test
     tests/tagdocument_test.cpp
     src/tagdocument.cpp
@@ -59,4 +70,18 @@ if(MP3EDIT_BUILD_TESTS)
   target_compile_definitions(mp3audio_test PRIVATE QT_NO_KEYWORDS)
   target_compile_options(mp3audio_test PRIVATE -Wall -Wextra)
   target_link_libraries(mp3audio_test PRIVATE Qt6::Core)
+
+  add_executable(audiopanel_test
+    tests/audiopanel_test.cpp
+    src/audiopanel.cpp
+    src/audioloader.cpp
+    src/waveformview.cpp
+    src/cutlist.cpp
+    src/mp3audio.cpp
+    src/minimp3.cpp
+    src/tagutil.cpp
+  )
+  target_compile_definitions(audiopanel_test PRIVATE QT_NO_KEYWORDS)
+  target_compile_options(audiopanel_test PRIVATE -Wall -Wextra)
+  target_link_libraries(audiopanel_test PRIVATE Qt6::Widgets Qt6::Test PkgConfig::TAGLIB)
 endif()
