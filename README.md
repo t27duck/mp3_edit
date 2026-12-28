@@ -21,7 +21,7 @@ desktop install provides.
 ## Native development build (Arch)
 
 ```sh
-sudo pacman -S --needed cmake qt6-base taglib
+sudo pacman -S --needed cmake qt6-base qt6-multimedia taglib
 cmake -S . -B build
 cmake --build build
 ./build/mp3edit
@@ -58,10 +58,12 @@ fixtures need `ffmpeg` and `lame`:
 ./build/mp3audio_test build/fixtures/*.mp3
 ```
 
-`tests/audiopanel_test.cpp` drives the Audio tab without a display:
+`tests/audiopanel_test.cpp` drives the Audio tab without a display, and
+tests playback at zero volume if there is an audio device:
 
 ```sh
 QT_QPA_PLATFORM=offscreen ./build/audiopanel_test build/fixtures/vbr.mp3 README.md
+QT_SCALE_FACTOR=1.25 QT_QPA_PLATFORM=offscreen ./build/audiopanel_test build/fixtures/vbr.mp3 README.md
 ```
 
 `tests/cutsaver_test.cpp` checks saving cuts together with tag edits, using the same

@@ -1,5 +1,7 @@
 #include "audiopanel.h"
 #include "audioloader.h"
+#include "audioplayer.h"
+#include "pcmsource.h"
 #include "tagutil.h"
 #include "waveformview.h"
 
@@ -7,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QProgressBar>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -18,6 +21,7 @@ using namespace tagutil;
 
 AudioPanel::AudioPanel(QWidget *parent)
     : QWidget(parent)
+    , m_player(new AudioPlayer(this))
 {
     // --- Shown while loading, or when the audio can't be edited ---
     auto *messagePage = new QWidget;
@@ -35,6 +39,14 @@ AudioPanel::AudioPanel(QWidget *parent)
     // --- Editor ---
     m_wave = new WaveformView;
     connect(m_wave, &WaveformView::selectionChanged, this, &AudioPanel::updateControls);
+    connect(m_wave, &WaveformView::playheadMoved, this, &AudioPanel::seek);
+    connect(m_wave, &WaveformView::playheadDragged, this, &AudioPanel::showPositionText);
+    connect(m_player, &AudioPlayer::stateChanged, this, &AudioPanel::updateControls);
+    connect(m_player, &AudioPlayer::positionChanged, this, &AudioPanel::showPosition);
+    connect(m_player, &AudioPlayer::finished, this, [this] { showPosition(m_playStart); });
+    connect(m_player, &AudioPlayer::failed, this, [this](const QString &message) {
+        QMessageBox::warning(this, tr("Playback"), message);
+    });
 
     // Shortcuts work only within this tab, so text fields elsewhere keep their own undo.
     const auto addAction = [this](const QString &text, const QKeySequence &key, auto slot) {
@@ -48,6 +60,9 @@ AudioPanel::AudioPanel(QWidget *parent)
         return action;
     };
     const auto first = [](QKeySequence::StandardKey key) { return QKeySequence::keyBindings(key).value(0); };
+    m_play = addAction(tr("Play"), QKeySequence(Qt::Key_Space), &AudioPanel::togglePlay);
+    m_stop = addAction(tr("Stop"), {}, [this] { m_player->stop(); showPosition(m_playStart); });
+    m_playSelection = addAction(tr("Play Selection"), QKeySequence(Qt::SHIFT | Qt::Key_Space), &AudioPanel::playSelection);
     m_remove = addAction(tr("Remove Selection"), QKeySequence(Qt::Key_Delete), &AudioPanel::removeSelection);
     m_keep = addAction(tr("Keep Only Selection"), {}, &AudioPanel::keepSelection);
     m_undo = addAction(tr("Undo"), first(QKeySequence::Undo), [this] { m_cuts.undo(); onCutsEdited(); });
@@ -65,6 +80,8 @@ AudioPanel::AudioPanel(QWidget *parent)
         }
     };
     auto *editRow = new QHBoxLayout;
+    addButtons(editRow, {m_play, m_stop, m_playSelection});
+    editRow->addSpacing(12);
     addButtons(editRow, {m_remove, m_keep, m_undo, m_redo});
     editRow->addStretch(1);
     addButtons(editRow, {zoomOut, zoomIn, zoomFit});
@@ -81,6 +98,7 @@ AudioPanel::AudioPanel(QWidget *parent)
     connect(m_start, &QLineEdit::editingFinished, this, [this] { commitTimes(true); });
     connect(m_end, &QLineEdit::editingFinished, this, [this] { commitTimes(false); });
     m_length = new QLabel;
+    m_position = new QLabel;
     m_durations = new QLabel;
     auto *timeRow = new QHBoxLayout;
     timeRow->addWidget(new QLabel(tr("Selection:")));
@@ -89,6 +107,8 @@ AudioPanel::AudioPanel(QWidget *parent)
     timeRow->addWidget(m_end);
     timeRow->addWidget(m_length);
     timeRow->addStretch(1);
+    timeRow->addWidget(m_position);
+    timeRow->addSpacing(12);
     timeRow->addWidget(m_durations);
 
     m_editor = new QWidget;
@@ -120,6 +140,8 @@ void AudioPanel::setFile(const QString &path)
     m_attempted = false;
     m_ready = false;
     m_audio.clear();
+    m_player->setAudio(m_audio);
+    m_playStart = 0;
     m_cuts.reset(0);
     m_wave->clear();
     updateControls();
@@ -175,7 +197,9 @@ void AudioPanel::onLoaded()
         m_audio = loader->audio();
         m_cuts.reset(m_audio.frameCount());
         m_wave->setAudio(m_audio, loader->peaks());
+        m_player->setAudio(m_audio);
         m_ready = true;
+        showPosition(0);
         m_stack->setCurrentWidget(m_editor);
         updateControls();
     } else {
@@ -190,6 +214,69 @@ void AudioPanel::showMessage(const QString &text, bool busy)
     m_message->setText(text);
     m_progress->setVisible(busy);
     m_stack->setCurrentIndex(0);
+}
+
+// --- Playback ---------------------------------------------------------------
+
+bool AudioPanel::hasAudio(FrameRange range) const
+{
+    return PcmSource::nextKept(m_cuts.removed(), range.begin) < range.end;
+}
+
+void AudioPanel::startPlaying(FrameRange range)
+{
+    m_playStart = range.begin;
+    m_player->play(range);
+}
+
+void AudioPanel::togglePlay()
+{
+    switch (m_player->state()) {
+    case AudioPlayer::Playing:
+        m_player->pause();
+        break;
+    case AudioPlayer::Paused:
+        m_player->resume();
+        break;
+    case AudioPlayer::Stopped: {
+        FrameRange range{m_wave->playhead(), m_audio.frameCount()};
+        if (!hasAudio(range))
+            range.begin = 0; // nothing left after the playhead
+        startPlaying(range);
+        break;
+    }
+    }
+}
+
+void AudioPanel::playSelection()
+{
+    if (hasAudio(m_wave->selection()))
+        startPlaying(m_wave->selection());
+}
+
+// The user moved the playhead: carry on from there, or just stay there.
+void AudioPanel::seek(int frame)
+{
+    const FrameRange range{frame, m_audio.frameCount()};
+    m_playStart = frame;
+    if (m_player->state() == AudioPlayer::Playing && hasAudio(range))
+        startPlaying(range);
+    else
+        m_player->stop();
+    showPosition(frame);
+}
+
+void AudioPanel::showPosition(int frame)
+{
+    if (m_wave->isDraggingPlayhead())
+        return; // don't pull it out of the user's hand
+    m_wave->setPlayhead(frame, true);
+    showPositionText(frame);
+}
+
+void AudioPanel::showPositionText(int frame)
+{
+    m_position->setText(tr("Position: %1").arg(formatTimestamp(timeOf(frame))));
 }
 
 // --- Editing ----------------------------------------------------------------
@@ -209,6 +296,7 @@ void AudioPanel::keepSelection()
 void AudioPanel::onCutsEdited()
 {
     m_wave->setRemoved(m_cuts.removed());
+    m_player->setRemoved(m_cuts.removed());
     m_wave->setSelection({});
     updateControls();
     Q_EMIT cutsChanged();
@@ -257,6 +345,10 @@ void AudioPanel::updateControls()
     m_end->setText(selected ? formatTimestamp(timeOf(s.end)) : QString());
     m_length->setText(selected ? tr("(%1)").arg(formatTimestamp(timeOf(s.end - s.begin)))
                                : tr("Drag on the waveform to select"));
+    m_play->setText(m_player->state() == AudioPlayer::Playing ? tr("Pause") : tr("Play"));
+    m_play->setEnabled(m_ready);
+    m_stop->setEnabled(m_player->state() != AudioPlayer::Stopped);
+    m_playSelection->setEnabled(selected && hasAudio(s));
     m_remove->setEnabled(m_cuts.canRemove(s));
     m_keep->setEnabled(m_cuts.canKeepOnly(s));
     m_undo->setEnabled(m_cuts.canUndo());

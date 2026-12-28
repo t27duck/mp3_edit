@@ -51,9 +51,13 @@ album art of a single MP3 file, and for losslessly cutting parts out of its audi
 - **Waveform** of the whole file with a time ruler, zoom, and horizontal scroll.
   Decoding starts when the tab is first opened and runs in the background with a progress indicator; the tag form stays usable.
 - **Selection** by dragging on the waveform, adjustable by its edges or by typing
-  start/end times. Edges snap to MP3 frame boundaries (about 26 ms at 44.1 kHz).
-- **Playback (planned):** play/pause, stop, click to move the playhead, and play selection.
-  Playback skips removed parts, so it previews the result.
+  start/end times. Edges snap to MP3 frame boundaries (about 26 ms at 44.1 kHz), and
+  to the playhead when dragged close to it.
+- **Playback:** play/pause, stop, click to move the playhead, and play selection.
+  The playhead can also be dragged by its arrow or along the time ruler; if playing,
+  playback continues from where it is dropped.
+  Playback skips removed parts, so it previews the result, and cuts made while playing
+  take effect right away. The playhead returns to where it started at the end or on stop.
 - **Editing:** **Remove selection**, **Keep only selection**, **Undo**, **Redo**.
   Removed parts stay visible but dimmed; the original and resulting durations are shown.
 - At least one audio frame must remain.
@@ -103,7 +107,7 @@ album art of a single MP3 file, and for losslessly cutting parts out of its audi
   damaged streams), the Audio tab is disabled with a reason; tag editing still works.
 - **Dependencies:** minimp3 (vendored, decode only) and Qt Multimedia's `QAudioSink`
   for output. `QMediaPlayer` and its FFmpeg backend are not used. The AppImage build
-  must be checked for working PipeWire/PulseAudio output and for size.
+  leaves out Qt's FFmpeg plugin, which would triple its size.
 - **Tests:** CBR, VBR, mono, and MPEG-2 fixtures, with cuts at the start, middle,
   and end, plus multiple cuts. Check frame count, duration, clean decoding across joins,
   decoded audio matching the source away from joins, and preserved tags.

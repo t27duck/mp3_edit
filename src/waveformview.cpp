@@ -13,6 +13,7 @@
 namespace {
 constexpr double kMaxScale = 16; // pixels per frame
 constexpr int kEdgeGrab = 5;     // pixels either side of a selection edge
+constexpr int kSnap = 7;         // pixels either side of the playhead
 }
 
 WaveformView::WaveformView(QWidget *parent)
@@ -42,16 +43,17 @@ void WaveformView::clear()
     m_peaks.clear();
     m_removed.clear();
     m_selection = {};
+    m_playhead = 0;
     m_dragging = false;
     m_autoScroll.stop();
     updateScrollBar();
-    viewport()->update();
+    redraw();
 }
 
 void WaveformView::setRemoved(const QList<FrameRange> &removed)
 {
     m_removed = removed;
-    viewport()->update();
+    redraw();
 }
 
 void WaveformView::setSelection(FrameRange range)
@@ -63,8 +65,24 @@ void WaveformView::setSelection(FrameRange range)
     if (range.begin == m_selection.begin && range.end == m_selection.end)
         return;
     m_selection = range;
-    viewport()->update();
+    redraw();
     Q_EMIT selectionChanged();
+}
+
+void WaveformView::setPlayhead(int frame, bool follow)
+{
+    frame = std::clamp(frame, 0, m_frameCount);
+    if (frame != m_playhead) {
+        m_playhead = frame;
+        // Always the whole view: with fractional display scaling, repainting strips
+        // leaves gaps where their edges fall between screen pixels.
+        viewport()->update();
+    }
+    if (follow && !m_dragging) {
+        const int x = xForFrame(frame);
+        if (x < 0 || x >= viewport()->width())
+            horizontalScrollBar()->setValue(horizontalScrollBar()->value() + x - viewport()->width() / 10);
+    }
 }
 
 // --- Geometry ---------------------------------------------------------------
@@ -79,7 +97,7 @@ void WaveformView::zoomToFit()
     m_fit = true;
     m_scale = fitScale();
     updateScrollBar();
-    viewport()->update();
+    redraw();
 }
 
 void WaveformView::zoom(double factor, int anchorX)
@@ -92,7 +110,7 @@ void WaveformView::zoom(double factor, int anchorX)
     m_fit = m_scale <= fit;
     updateScrollBar();
     horizontalScrollBar()->setValue(static_cast<int>(std::lround(anchor * m_scale)) - anchorX);
-    viewport()->update();
+    redraw();
 }
 
 void WaveformView::updateScrollBar()
@@ -115,6 +133,11 @@ int WaveformView::frameAt(int x) const
     return static_cast<int>(std::clamp<double>(std::round(frame), 0, m_frameCount));
 }
 
+int WaveformView::snappedFrameAt(int x) const
+{
+    return std::abs(x - xForFrame(m_playhead)) <= kSnap ? m_playhead : frameAt(x);
+}
+
 int WaveformView::edgeAt(int x) const
 {
     if (m_selection.begin == m_selection.end)
@@ -123,10 +146,18 @@ int WaveformView::edgeAt(int x) const
     const int end = std::abs(x - xForFrame(m_selection.end));
     if (std::min(start, end) > kEdgeGrab)
         return 0;
+    // Pressing on the playhead starts a selection there, even with an edge close by.
+    if (std::abs(x - xForFrame(m_playhead)) < std::min(start, end))
+        return 0;
     // When the edges are close together, pick by side so both stay reachable.
     if (start == end)
         return x < xForFrame(m_selection.begin) ? 1 : 2;
     return start < end ? 1 : 2;
+}
+
+int WaveformView::rulerHeight() const
+{
+    return viewport()->fontMetrics().height() + 8;
 }
 
 // --- Events -----------------------------------------------------------------
@@ -144,7 +175,16 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() != Qt::LeftButton || !m_frameCount)
         return;
-    const int x = event->position().toPoint().x();
+    const QPoint pos = event->position().toPoint();
+    const int x = pos.x();
+    m_playheadDrag = pos.y() < rulerHeight(); // the ruler, including the playhead's arrow
+    if (m_playheadDrag) {
+        m_dragging = true;
+        m_pressX = x;
+        m_moved = true; // respond at once
+        dragTo(x);
+        return;
+    }
     const int edge = edgeAt(x);
     const bool extend = event->modifiers() & Qt::ShiftModifier && m_selection.begin != m_selection.end;
     if (edge)
@@ -152,7 +192,7 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
     else if (extend)
         m_anchor = frameAt(x) < (m_selection.begin + m_selection.end) / 2 ? m_selection.end : m_selection.begin;
     else
-        m_anchor = frameAt(x);
+        m_anchor = snappedFrameAt(x);
     m_dragging = true;
     m_moved = edge != 0; // clicking an edge must not clear the selection
     m_pressX = x;
@@ -166,7 +206,8 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
 {
     const int x = event->position().toPoint().x();
     if (!m_dragging) {
-        viewport()->setCursor(edgeAt(x) ? Qt::SplitHCursor : Qt::ArrowCursor);
+        const bool ruler = m_frameCount && event->position().y() < rulerHeight();
+        viewport()->setCursor(ruler ? Qt::SizeHorCursor : edgeAt(x) ? Qt::SplitHCursor : Qt::ArrowCursor);
         return;
     }
     if (std::abs(x - m_pressX) >= QApplication::startDragDistance())
@@ -186,7 +227,14 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
 void WaveformView::dragTo(int x)
 {
     m_dragX = x;
-    const int frame = frameAt(std::clamp(x, 0, viewport()->width()));
+    x = std::clamp(x, 0, viewport()->width());
+    if (m_playheadDrag) {
+        const int frame = frameAt(x);
+        setPlayhead(frame);
+        Q_EMIT playheadDragged(frame);
+        return;
+    }
+    const int frame = snappedFrameAt(x);
     setSelection({std::min(m_anchor, frame), std::max(m_anchor, frame)});
 }
 
@@ -196,8 +244,15 @@ void WaveformView::mouseReleaseEvent(QMouseEvent *event)
         return;
     m_dragging = false;
     m_autoScroll.stop();
-    if (!m_moved)
+    if (!m_moved) {
         setSelection({});
+        // Not snapped, so the playhead can be nudged by clicking close to it.
+        const int frame = frameAt(m_pressX);
+        setPlayhead(frame);
+        Q_EMIT playheadMoved(frame);
+    } else if (m_playheadDrag) {
+        Q_EMIT playheadMoved(m_playhead);
+    }
 }
 
 void WaveformView::timerEvent(QTimerEvent *event)
@@ -256,14 +311,56 @@ void WaveformView::paintRuler(QPainter &painter, const QRect &rect) const
     }
 }
 
+void WaveformView::redraw()
+{
+    m_layer = QPixmap();
+    viewport()->update();
+}
+
+void WaveformView::changeEvent(QEvent *event)
+{
+    QAbstractScrollArea::changeEvent(event);
+    redraw(); // colors or font may differ
+}
+
+void WaveformView::scrollContentsBy(int, int)
+{
+    redraw();
+}
+
 void WaveformView::paintEvent(QPaintEvent *)
 {
-    QPainter painter(viewport());
-    const QRect area = viewport()->rect();
     if (!m_frameCount)
         return;
+    const qreal ratio = viewport()->devicePixelRatio();
+    const QSize pixels = (QSizeF(viewport()->size()) * ratio).toSize();
+    if (m_layer.size() != pixels || m_layer.devicePixelRatio() != ratio) {
+        m_layer = QPixmap(pixels);
+        m_layer.setDevicePixelRatio(ratio);
+        m_layer.fill(viewport()->palette().color(viewport()->backgroundRole()));
+        QPainter layerPainter(&m_layer);
+        layerPainter.setFont(viewport()->font());
+        paintLayer(layerPainter);
+    }
 
-    const int rulerHeight = painter.fontMetrics().height() + 8;
+    QPainter painter(viewport());
+    painter.drawPixmap(0, 0, m_layer);
+
+    // Red reads against both the waveform and the background in light and dark themes.
+    const int top = rulerHeight();
+    const int x = std::min(xForFrame(m_playhead), viewport()->width() - 1);
+    const QColor red(0xE0, 0x30, 0x30);
+    painter.fillRect(QRect(x, top - 6, 1, viewport()->height() - top + 6), red);
+    painter.setPen(red);
+    painter.setBrush(red);
+    painter.drawPolygon(QPolygon({{x - 5, top - 7}, {x + 5, top - 7}, {x, top - 1}}));
+}
+
+// Everything but the playhead, which moves too often to redraw all this each time.
+void WaveformView::paintLayer(QPainter &painter) const
+{
+    const QRect area = viewport()->rect();
+    const int rulerHeight = this->rulerHeight();
     const QRect wave = area.adjusted(0, rulerHeight, 0, 0);
     painter.fillRect(QRect(0, 0, area.width(), rulerHeight), palette().window());
 
@@ -306,8 +403,10 @@ void WaveformView::paintEvent(QPaintEvent *)
         while (cut != m_removed.cend() && xForFrame(cut->end) <= x)
             ++cut;
         const bool removed = cut != m_removed.cend() && xForFrame(cut->begin) <= x;
-        painter.setPen(removed ? muted : normal);
-        painter.drawLine(QPointF(x, middle - high * half / 32768), QPointF(x, middle - low * half / 32768));
+        // Rectangles rather than lines, so columns meet exactly at any display scale.
+        const double top = middle - high * half / 32768;
+        const double height = std::max(1.0, (high - low) * half / 32768);
+        painter.fillRect(QRectF(x, top, 1, height), removed ? muted : normal);
     }
 
     if (selected) {

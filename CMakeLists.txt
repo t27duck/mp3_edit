@@ -10,7 +10,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Widgets Multimedia)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET taglib>=2.0)
 
@@ -34,6 +34,10 @@ add_executable(mp3edit
   src/cutsaver.h
   src/audioloader.cpp
   src/audioloader.h
+  src/pcmsource.cpp
+  src/pcmsource.h
+  src/audioplayer.cpp
+  src/audioplayer.h
   src/waveformview.cpp
   src/waveformview.h
   src/audiopanel.cpp
@@ -47,7 +51,7 @@ target_compile_definitions(mp3edit PRIVATE
   QT_NO_KEYWORDS
 )
 target_compile_options(mp3edit PRIVATE -Wall -Wextra)
-target_link_libraries(mp3edit PRIVATE Qt6::Widgets PkgConfig::TAGLIB)
+target_link_libraries(mp3edit PRIVATE Qt6::Widgets Qt6::Multimedia PkgConfig::TAGLIB)
 
 include(GNUInstallDirs)
 install(TARGETS mp3edit RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -77,6 +81,8 @@ if(MP3EDIT_BUILD_TESTS)
     tests/audiopanel_test.cpp
     src/audiopanel.cpp
     src/audioloader.cpp
+    src/pcmsource.cpp
+    src/audioplayer.cpp
     src/waveformview.cpp
     src/cutlist.cpp
     src/mp3audio.cpp
@@ -85,7 +91,7 @@ if(MP3EDIT_BUILD_TESTS)
   )
   target_compile_definitions(audiopanel_test PRIVATE QT_NO_KEYWORDS)
   target_compile_options(audiopanel_test PRIVATE -Wall -Wextra)
-  target_link_libraries(audiopanel_test PRIVATE Qt6::Widgets Qt6::Test PkgConfig::TAGLIB)
+  target_link_libraries(audiopanel_test PRIVATE Qt6::Widgets Qt6::Multimedia Qt6::Test PkgConfig::TAGLIB)
 
   add_executable(cutsaver_test
     tests/cutsaver_test.cpp
