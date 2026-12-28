@@ -10,7 +10,7 @@ runs on Ubuntu 26.04+ and rolling distros like Arch (anything with glibc ≥ 2.4
 
 ```sh
 ./scripts/build-appimage.sh
-./dist/mp3edit-0.1.0-x86_64.AppImage
+./dist/mp3edit-0.2.0-x86_64.AppImage
 ```
 
 The AppImage bundles Qt 6.10 and TagLib 2.2 from Ubuntu's packages. It relies on the
